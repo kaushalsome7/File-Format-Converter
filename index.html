@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FormatLab — Client-Side File Format Converter | Kaushal Some</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cream: '#faf5ec',
+            sand: '#f2e9db',
+            ivory: '#fffcf7',
+            espresso: '#0e0b09',
+            ember: '#ea580c',
+          },
+          animation: {
+            'pulse-glow': 'pulseGlow 5s ease-in-out infinite',
+          },
+          keyframes: {
+            pulseGlow: {
+              '0%, 100%': { opacity: '0.35', transform: 'scale(1)' },
+              '50%': { opacity: '0.62', transform: 'scale(1.06)' },
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-base: #faf5ec;
+      --surface: #fffcf7;
+      --surface-muted: #f2e9db;
+      --border-soft: rgba(120, 53, 15, 0.13);
+      --spotlight: rgba(234, 88, 12, 0.11);
+    }
+
+    html.dark {
+      --bg-base: #0e0b09;
+      --surface: #171310;
+      --surface-muted: #201a16;
+      --border-soft: rgba(251, 146, 60, 0.16);
+      --spotlight: rgba(249, 115, 22, 0.14);
+    }
+
+    html, body {
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+
+    body {
+      background-color: var(--bg-base);
+      transition: background-color 0.45s ease, color 0.35s ease;
+    }
+
+    .bg-grid {
+      background-image:
+        linear-gradient(to right, rgba(217, 119, 6, 0.065) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(217, 119, 6, 0.065) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 65% at 50% 0%, #000 35%, transparent 100%);
+    }
+
+    .warm-card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease, box-shadow 0.35s ease;
+    }
+
+    .warm-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+      background: radial-gradient(
+        400px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        var(--spotlight),
+        transparent 62%
+      );
+    }
+
+    .warm-card:hover::before { opacity: 1; }
+    .warm-card:hover { border-color: rgba(234, 88, 12, 0.36); }
+
+    .dropzone-active {
+      border-color: #ea580c !important;
+      background: rgba(234, 88, 12, 0.08) !important;
+      transform: scale(1.01);
+    }
+
+    input[type="range"].quality-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+      background: linear-gradient(to right, #ea580c 0%, #f59e0b var(--val, 90%), rgba(120, 53, 15, 0.16) var(--val, 90%));
+    }
+
+    html.dark input[type="range"].quality-slider {
+      background: linear-gradient(to right, #ea580c 0%, #fb923c var(--val, 90%), rgba(251, 146, 60, 0.18) var(--val, 90%));
+    }
+
+    input[type="range"].quality-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 9999px;
+      background: #ea580c;
+      border: 3px solid #fffcf7;
+      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.4);
+    }
+
+    html.dark input[type="range"].quality-slider::-webkit-slider-thumb {
+      border-color: #171310;
+    }
+
+    :focus-visible {
+      outline: 2px solid #ea580c;
+      outline-offset: 2px;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .animate-pulse-glow { animation: none; }
+    }
+  </style>
+</head>
+<body id="top" class="text-stone-900 dark:text-stone-100 font-sans antialiased selection:bg-orange-500/25 selection:text-orange-900 dark:selection:text-orange-200 min-h-screen flex flex-col">
+
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-orange-600 focus:text-white focus:font-mono focus:text-xs">Skip to content</a>
+
+  <!-- Scroll Progress Bar -->
+  <div id="scroll-progress" class="fixed top-0 left-0 h-[3px] bg-gradient-to-r from-orange-600 via-orange-400 to-amber-400 z-50 transition-all duration-150" style="width: 0%;"></div>
+
+  <!-- Ambient Network Nodes Canvas -->
+  <canvas id="network-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0 opacity-45 dark:opacity-40"></canvas>
+
+  <!-- Subtle Grid Backdrop -->
+  <div class="fixed inset-0 bg-grid pointer-events-none z-0"></div>
+
+  <!-- Navbar -->
+  <header class="fixed top-0 inset-x-0 z-40 transition-all duration-300" id="navbar">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
+      <a href="#top" class="flex items-center gap-2.5 group">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-600 to-amber-400 p-[1.5px] shadow-sm shadow-orange-500/25">
+          <div class="w-full h-full rounded-[6.5px] bg-cream dark:bg-espresso flex items-center justify-center">
+            <span class="font-mono text-xs font-semibold text-orange-700 dark:text-orange-300">&gt;_</span>
+          </div>
+        </div>
+        <span class="font-mono text-sm font-semibold tracking-tight text-stone-900 dark:text-stone-100 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+          kaushal.some()
+        </span>
+      </a>
+
+      <!-- Desktop Nav -->
+      <nav aria-label="Primary navigation" class="hidden md:flex items-center gap-1 rounded-full px-2 py-1.5 border border-orange-900/10 dark:border-orange-400/15 bg-ivory/80 dark:bg-espresso/80 backdrop-blur-md">
+        <a href="#converter" class="px-3 py-1.5 rounded-full font-mono text-xs text-stone-600 dark:text-stone-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors">convert.js</a>
+        <a href="#formats" class="px-3 py-1.5 rounded-full font-mono text-xs text-stone-600 dark:text-stone-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors">formats.md</a>
+        <a href="https://kaushalsome7.github.io/Variable-File-Compressor/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full font-mono text-xs text-stone-600 dark:text-stone-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors">compress.js ↗</a>
+        <a href="https://kaushalsome7.github.io/Personal-About-Page/" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full font-mono text-xs text-stone-600 dark:text-stone-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors">about.py ↗</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <a href="https://github.com/kaushalsome7" target="_blank" rel="noopener noreferrer" aria-label="GitHub profile" class="hidden sm:flex w-10 h-10 rounded-full border border-orange-900/15 dark:border-orange-400/20 bg-ivory/80 dark:bg-espresso/80 backdrop-blur-md items-center justify-center text-stone-700 dark:text-orange-200 hover:border-orange-500 hover:text-orange-600 transition-all">
+          <i data-lucide="github" class="w-4 h-4"></i>
+        </a>
+
+        <button id="theme-toggle" type="button" aria-label="Toggle cream light or obsidian dark mode" class="w-10 h-10 rounded-full border border-orange-900/15 dark:border-orange-400/20 bg-ivory/80 dark:bg-espresso/80 backdrop-blur-md flex items-center justify-center text-stone-700 dark:text-orange-200 hover:border-orange-500 hover:text-orange-600 transition-all">
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+          <i data-lucide="moon" class="w-4 h-4 block dark:hidden"></i>
+        </button>
+
+        <button id="mobile-menu-btn" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-menu" class="md:hidden w-10 h-10 rounded-full border border-orange-900/15 dark:border-orange-400/20 bg-ivory/80 dark:bg-espresso/80 backdrop-blur-md flex items-center justify-center text-stone-700 dark:text-stone-200">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div id="mobile-menu" class="hidden md:hidden mx-4 mt-2 rounded-2xl border border-orange-900/15 dark:border-orange-400/20 bg-ivory/95 dark:bg-espresso/95 backdrop-blur-xl p-4 shadow-xl font-mono text-xs">
+      <div class="flex flex-col gap-1">
+        <a href="#converter" class="mobile-link px-4 py-2.5 rounded-xl hover:bg-sand dark:hover:bg-stone-800/60">convert.js</a>
+        <a href="#formats" class="mobile-link px-4 py-2.5 rounded-xl hover:bg-sand dark:hover:bg-stone-800/60">formats.md</a>
+        <a href="https://kaushalsome7.github.io/Variable-File-Compressor/" target="_blank" rel="noopener noreferrer" class="mobile-link px-4 py-2.5 rounded-xl hover:bg-sand dark:hover:bg-stone-800/60">compress.js ↗</a>
+        <a href="https://kaushalsome7.github.io/Personal-About-Page/" target="_blank" rel="noopener noreferrer" class="mobile-link px-4 py-2.5 rounded-xl hover:bg-sand dark:hover:bg-stone-800/60">about.py ↗</a>
+        <a href="https://github.com/kaushalsome7" target="_blank" rel="noopener noreferrer" class="mobile-link px-4 py-2.5 rounded-xl hover:bg-sand dark:hover:bg-stone-800/60">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="relative z-10 flex-1">
+
+    <!-- HERO -->
+    <section class="relative pt-24 pb-8 sm:pt-28 sm:pb-10">
+      <div class="absolute top-12 left-[10%] w-64 h-64 sm:w-80 sm:h-80 bg-orange-400/20 dark:bg-orange-600/18 rounded-full blur-[110px] animate-pulse-glow pointer-events-none"></div>
+      <div class="absolute top-20 right-[10%] w-56 h-56 sm:w-72 sm:h-72 bg-amber-300/25 dark:bg-amber-500/14 rounded-full blur-[100px] animate-pulse-glow pointer-events-none" style="animation-delay: 2s;"></div>
+
+      <div class="max-w-4xl mx-auto px-4 sm:px-8 text-center space-y-4">
+        <div class="reveal inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-orange-900/15 dark:border-orange-400/20 bg-ivory/80 dark:bg-stone-900/60 backdrop-blur-md">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5 text-orange-600 dark:text-orange-400"></i>
+          <span class="font-mono text-[11px] sm:text-xs text-stone-700 dark:text-stone-300">100% Client-Side · Zero Server Uploads · Instant Download</span>
+        </div>
+
+        <h1 class="reveal text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] text-stone-900 dark:text-white">
+          File Format <span class="bg-gradient-to-r from-orange-600 via-amber-500 to-orange-400 bg-clip-text text-transparent">Converter</span>
+        </h1>
+
+        <p class="reveal text-sm sm:text-lg text-stone-600 dark:text-stone-300 font-light max-w-2xl mx-auto leading-relaxed">
+          Convert <span class="font-mono text-xs sm:text-sm font-medium text-orange-700 dark:text-orange-300">PNG</span>,
+          <span class="font-mono text-xs sm:text-sm font-medium text-orange-700 dark:text-orange-300">JPG/JPEG</span>,
+          <span class="font-mono text-xs sm:text-sm font-medium text-orange-700 dark:text-orange-300">WebP</span>,
+          <span class="font-mono text-xs sm:text-sm font-medium text-orange-700 dark:text-orange-300">PDF</span> &amp;
+          <span class="font-mono text-xs sm:text-sm font-medium text-orange-700 dark:text-orange-300">TXT/MD</span>
+          right inside your browser. Need smaller files afterward?
+          <a href="https://kaushalsome7.github.io/Variable-File-Compressor/" target="_blank" rel="noopener noreferrer" class="font-medium text-orange-600 dark:text-orange-400 underline underline-offset-4 hover:opacity-85">Open File Compressor ↗</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- MAIN CONVERTER WORKSPACE -->
+    <section id="converter" class="pb-14 sm:pb-18">
+      <div class="max-w-5xl mx-auto px-4 sm:px-8 space-y-6">
+
+        <!-- Distinct Conversion Type Selector -->
+        <div class="reveal warm-card rounded-3xl p-5 sm:p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-orange-600 dark:text-orange-400">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+              <span>Step 1 · Choose Conversion Type</span>
+            </div>
+            <span id="active-route-badge" class="font-mono text-xs px-3 py-1 rounded-full bg-orange-600/10 text-orange-700 dark:text-orange-300 border border-orange-500/25">
+              PNG → PDF
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Group: To PDF -->
+            <div class="space-y-2">
+              <p class="font-mono text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400">Images &amp; Text → PDF</p>
+              <div class="flex flex-col gap-1.5 font-mono text-xs">
+                <button type="button" data-route="png-to-pdf" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-600 bg-orange-600 text-white transition-all">PNG → PDF</button>
+                <button type="button" data-route="jpg-to-pdf" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">JPG / JPEG → PDF</button>
+                <button type="button" data-route="webp-to-pdf" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">WebP → PDF</button>
+                <button type="button" data-route="txt-to-pdf" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">TXT / MD → PDF</button>
+              </div>
+            </div>
+
+            <!-- Group: From PNG / JPG -->
+            <div class="space-y-2">
+              <p class="font-mono text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400">PNG ↔ JPG / JPEG</p>
+              <div class="flex flex-col gap-1.5 font-mono text-xs">
+                <button type="button" data-route="png-to-jpg" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">PNG → JPG / JPEG</button>
+                <button type="button" data-route="jpg-to-png" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">JPG / JPEG → PNG</button>
+              </div>
+            </div>
+
+            <!-- Group: WebP Conversions -->
+            <div class="space-y-2">
+              <p class="font-mono text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400">WebP Conversions</p>
+              <div class="flex flex-col gap-1.5 font-mono text-xs">
+                <button type="button" data-route="png-to-webp" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">PNG → WebP</button>
+                <button type="button" data-route="jpg-to-webp" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">JPG / JPEG → WebP</button>
+                <button type="button" data-route="webp-to-png" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">WebP → PNG</button>
+                <button type="button" data-route="webp-to-jpg" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">WebP → JPG / JPEG</button>
+              </div>
+            </div>
+
+            <!-- Group: From PDF -->
+            <div class="space-y-2">
+              <p class="font-mono text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400">PDF → Images</p>
+              <div class="flex flex-col gap-1.5 font-mono text-xs">
+                <button type="button" data-route="pdf-to-png" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">PDF → PNG</button>
+                <button type="button" data-route="pdf-to-jpg" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">PDF → JPG / JPEG</button>
+                <button type="button" data-route="pdf-to-webp" class="route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all">PDF → WebP</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Upload Dropzone -->
+        <div class="reveal warm-card rounded-3xl p-4 sm:p-6">
+          <label
+            id="dropzone"
+            for="file-input"
+            class="flex flex-col items-center justify-center text-center gap-3 px-5 py-10 sm:py-12 rounded-2xl border-2 border-dashed border-orange-900/20 dark:border-orange-400/25 bg-sand/45 dark:bg-espresso/50 cursor-pointer hover:border-orange-500/70 transition-all"
+          >
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-orange-600 to-amber-500 text-white flex items-center justify-center shadow-lg shadow-orange-600/25">
+              <i data-lucide="repeat-2" class="w-7 h-7"></i>
+            </div>
+            <div class="space-y-1">
+              <p id="dropzone-title" class="text-base sm:text-lg font-semibold text-stone-900 dark:text-white">
+                Step 2 · Drop <span class="text-orange-600 dark:text-orange-400">PNG</span> files here or <span class="text-orange-600 dark:text-orange-400 underline underline-offset-4">browse device</span>
+              </p>
+              <p id="dropzone-sub" class="font-mono text-[11px] sm:text-xs text-stone-500 dark:text-stone-400">
+                Converting PNG → PDF · Multiple files allowed
+              </p>
+            </div>
+            <input id="file-input" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.pdf,.txt,.md,image/png,image/jpeg,image/webp,application/pdf,text/plain,text/markdown" class="sr-only" />
+          </label>
+        </div>
+
+        <!-- Conversion Settings Panel -->
+        <div class="reveal warm-card rounded-3xl p-5 sm:p-7 space-y-5">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <!-- Target Format -->
+            <div class="space-y-1.5">
+              <label for="target-format" class="block font-mono text-xs uppercase tracking-wider text-orange-600 dark:text-orange-400">Step 3 · Output Format</label>
+              <select id="target-format" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-900/15 dark:border-orange-400/25 bg-sand/65 dark:bg-stone-900 font-mono text-xs sm:text-sm text-stone-900 dark:text-white">
+                <option value="pdf">PDF Document (.pdf)</option>
+                <option value="png">PNG Image (.png)</option>
+                <option value="jpg">JPG / JPEG Image (.jpg)</option>
+                <option value="webp">WebP Image (.webp)</option>
+              </select>
+            </div>
+
+            <!-- Page Size (for PDF output) -->
+            <div id="pdf-size-wrap" class="space-y-1.5">
+              <label for="pdf-page-size" class="block font-mono text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400">PDF Page Size</label>
+              <select id="pdf-page-size" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-900/15 dark:border-orange-400/25 bg-sand/65 dark:bg-stone-900 font-mono text-xs sm:text-sm text-stone-900 dark:text-white">
+                <option value="auto">Auto (Fit Image)</option>
+                <option value="a4">A4 (Standard)</option>
+                <option value="letter">US Letter</option>
+              </select>
+            </div>
+
+            <!-- Orientation (for PDF output) -->
+            <div id="pdf-orient-wrap" class="space-y-1.5">
+              <label for="pdf-orientation" class="block font-mono text-xs uppercase tracking-wider text-stone-500 dark:text-stone-400">Orientation</label>
+              <select id="pdf-orientation" class="w-full px-3.5 py-2.5 rounded-xl border border-orange-900/15 dark:border-orange-400/25 bg-sand/65 dark:bg-stone-900 font-mono text-xs sm:text-sm text-stone-900 dark:text-white">
+                <option value="auto">Auto Detect</option>
+                <option value="p">Portrait</option>
+                <option value="l">Landscape</option>
+              </select>
+            </div>
+
+            <!-- Output Quality Slider (for JPG/WebP output) -->
+            <div id="quality-wrap" class="hidden md:col-span-2 space-y-2">
+              <div class="flex justify-between font-mono text-xs">
+                <span class="uppercase tracking-wider text-stone-500 dark:text-stone-400">Output Quality</span>
+                <span id="quality-val" class="font-semibold text-orange-600 dark:text-orange-400">90%</span>
+              </div>
+              <input id="quality-slider" type="range" min="30" max="100" step="5" value="90" class="quality-slider" style="--val: 85.7%;" />
+            </div>
+          </div>
+
+          <!-- Extra Options + Convert Action Row -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-orange-900/10 dark:border-orange-400/15">
+            <label id="merge-pdf-wrap" class="inline-flex items-center gap-2 text-xs sm:text-sm text-stone-700 dark:text-stone-300 cursor-pointer select-none">
+              <input id="merge-pdf-checkbox" type="checkbox" checked class="w-4 h-4 accent-orange-600 rounded" />
+              <span>Merge multiple images into a single PDF</span>
+            </label>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="convert-all-btn" type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-mono text-xs sm:text-sm font-medium shadow-lg shadow-orange-600/20 transition-all">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Convert Now</span>
+              </button>
+              <button id="download-zip-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-orange-900/15 dark:border-orange-400/25 bg-sand/70 dark:bg-stone-900 font-mono text-xs text-stone-800 dark:text-stone-200 hover:border-orange-500 transition-all">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Download All (.zip)</span>
+              </button>
+              <button id="clear-btn" type="button" class="hidden inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-rose-500/25 text-rose-600 dark:text-rose-400 font-mono text-xs hover:bg-rose-500/10 transition-all">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Clear</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Queued / Input Files -->
+        <div id="input-list" class="space-y-2.5"></div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="text-center py-6 font-mono text-xs text-stone-500 dark:text-stone-500">
+          $ awaiting files... (all conversions execute locally in your browser)
+        </div>
+
+        <!-- Converted Outputs -->
+        <div id="output-section" class="hidden space-y-3 pt-2">
+          <div class="flex items-center justify-between">
+            <h2 class="font-mono text-xs uppercase tracking-wider text-orange-600 dark:text-orange-400">Converted Outputs</h2>
+            <span id="output-count" class="font-mono text-xs text-stone-500 dark:text-stone-400"></span>
+          </div>
+          <div id="output-list" class="space-y-3"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- SUPPORTED FORMATS + COMPRESSOR LINK BANNER -->
+    <section id="formats" class="pb-20 sm:pb-24">
+      <div class="max-w-5xl mx-auto px-4 sm:px-8 space-y-6">
+        <div class="reveal space-y-1.5">
+          <span class="font-mono text-xs uppercase tracking-[0.2em] text-orange-600 dark:text-orange-400">Under the Hood</span>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-stone-900 dark:text-white">Supported Conversion Routes</h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="reveal warm-card rounded-2xl p-6 space-y-2">
+            <div class="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/25 flex items-center justify-center text-orange-600 dark:text-orange-400">
+              <i data-lucide="file-image" class="w-4 h-4"></i>
+            </div>
+            <h3 class="font-mono text-sm font-semibold text-stone-900 dark:text-white">Images → PDF</h3>
+            <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+              Convert single or multiple PNG, JPG/JPEG, and WebP images into crisp individual or merged multi-page PDFs with A4, Letter, or auto-fit sizing.
+            </p>
+          </div>
+
+          <div class="reveal warm-card rounded-2xl p-6 space-y-2">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-700 dark:text-amber-300">
+              <i data-lucide="image" class="w-4 h-4"></i>
+            </div>
+            <h3 class="font-mono text-sm font-semibold text-stone-900 dark:text-white">PNG ↔ JPG ↔ WebP</h3>
+            <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+              Lossless PNG or quality-tuned JPEG/WebP conversion directly via HTML5 Canvas, automatically filling white backgrounds for JPEG exports.
+            </p>
+          </div>
+
+          <div class="reveal warm-card rounded-2xl p-6 space-y-2">
+            <div class="w-9 h-9 rounded-xl bg-stone-500/15 border border-stone-500/25 flex items-center justify-center text-stone-700 dark:text-stone-300">
+              <i data-lucide="file-text" class="w-4 h-4"></i>
+            </div>
+            <h3 class="font-mono text-sm font-semibold text-stone-900 dark:text-white">PDF → Images &amp; TXT → PDF</h3>
+            <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed">
+              Extract every page of a PDF into PNG/JPG/WebP images via <span class="font-mono text-xs">pdf.js</span>, or turn plain text &amp; Markdown notes into clean PDFs.
+            </p>
+          </div>
+        </div>
+
+        <!-- Companion Tool CTA Card -->
+        <div class="reveal warm-card rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-orange-500/25">
+          <div class="space-y-1">
+            <span class="font-mono text-[11px] uppercase tracking-wider text-orange-600 dark:text-orange-400">Companion Tool</span>
+            <h3 class="text-lg sm:text-xl font-bold text-stone-900 dark:text-white">Need to reduce your file size?</h3>
+            <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300">
+              Try my client-side Variable File Compressor for PDF, DOCX, PNG &amp; JPG/JPEG with a live 10%–90% slider.
+            </p>
+          </div>
+          <a href="https://kaushalsome7.github.io/Variable-File-Compressor/" target="_blank" rel="noopener noreferrer" class="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-mono text-xs sm:text-sm font-medium shadow-lg shadow-orange-600/20 transition-all">
+            <i data-lucide="minimize-2" class="w-4 h-4"></i>
+            <span>Open Compressor ↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="relative z-10 border-t border-orange-900/10 dark:border-orange-400/15 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 flex items-center justify-center text-center text-xs text-stone-600 dark:text-stone-400 font-mono">
+      <p>© <span id="year"></span> Kaushal Some · Siliguri, Paschim Banga</p>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-16 opacity-0 pointer-events-none z-50 px-4 py-2.5 rounded-full bg-stone-900 dark:bg-cream text-cream dark:text-espresso text-xs font-mono font-medium shadow-xl transition-all duration-300 flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-orange-400 dark:text-orange-600"></i>
+    <span id="toast-msg">Done!</span>
+  </div>
+
+  <script>
+    if (window.lucide) lucide.createIcons();
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    // Theme toggle
+    const htmlEl = document.documentElement;
+    const themeToggle = document.getElementById('theme-toggle');
+    try {
+      const saved = localStorage.getItem('ks_theme_v3');
+      if (saved === 'dark') htmlEl.classList.add('dark');
+      else if (saved === 'light') htmlEl.classList.remove('dark');
+    } catch (_) {}
+    themeToggle.addEventListener('click', () => {
+      htmlEl.classList.toggle('dark');
+      try {
+        localStorage.setItem('ks_theme_v3', htmlEl.classList.contains('dark') ? 'dark' : 'light');
+      } catch (_) {}
+    });
+
+    // Mobile menu
+    const mobileBtn = document.getElementById('mobile-menu-btn');
+    const mobileMenu = document.getElementById('mobile-menu');
+    mobileBtn.addEventListener('click', () => {
+      const isHidden = mobileMenu.classList.toggle('hidden');
+      mobileBtn.setAttribute('aria-expanded', String(!isHidden));
+    });
+    document.querySelectorAll('.mobile-link').forEach((link) => {
+      link.addEventListener('click', () => {
+        mobileMenu.classList.add('hidden');
+        mobileBtn.setAttribute('aria-expanded', 'false');
+      });
+    });
+
+    // Scroll progress bar & navbar surface
+    const progressBar = document.getElementById('scroll-progress');
+    const navbar = document.getElementById('navbar');
+    window.addEventListener('scroll', () => {
+      const y = window.scrollY;
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      progressBar.style.width = `${h > 0 ? Math.min(100, (y / h) * 100) : 0}%`;
+      if (y > 24) {
+        navbar.classList.add('bg-cream/85', 'dark:bg-espresso/85', 'backdrop-blur-md', 'border-b', 'border-orange-900/10', 'dark:border-orange-400/15');
+      } else {
+        navbar.classList.remove('bg-cream/85', 'dark:bg-espresso/85', 'backdrop-blur-md', 'border-b', 'border-orange-900/10', 'dark:border-orange-400/15');
+      }
+    }, { passive: true });
+
+    // Scroll reveal
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.08 });
+    document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+    // Spotlight hover
+    document.addEventListener('mousemove', (e) => {
+      document.querySelectorAll('.warm-card').forEach((card) => {
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mouse-x', `${e.clientX - rect.left}px`);
+        card.style.setProperty('--mouse-y', `${e.clientY - rect.top}px`);
+      });
+    });
+
+    // Toast helper
+    const toast = document.getElementById('toast');
+    const toastMsg = document.getElementById('toast-msg');
+    let toastTimer;
+    function showToast(msg) {
+      toastMsg.textContent = msg;
+      toast.classList.remove('translate-y-16', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('translate-y-16', 'opacity-0'), 2500);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return `${(bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2)} ${units[i]}`;
+    }
+
+    function getExt(name) {
+      const idx = name.lastIndexOf('.');
+      return idx >= 0 ? name.slice(idx + 1).toLowerCase() : '';
+    }
+
+    function isImgExt(ext) {
+      return ['png', 'jpg', 'jpeg', 'webp'].includes(ext);
+    }
+
+    // State
+    const inputFiles = []; // { id, file, ext, thumbUrl }
+    const outputFiles = []; // { id, name, blob, size, previewUrl }
+    let nextId = 1;
+    let isConverting = false;
+
+    const targetSelect = document.getElementById('target-format');
+    const pdfSizeWrap = document.getElementById('pdf-size-wrap');
+    const pdfOrientWrap = document.getElementById('pdf-orient-wrap');
+    const mergeWrap = document.getElementById('merge-pdf-wrap');
+    const qualityWrap = document.getElementById('quality-wrap');
+    const qualitySlider = document.getElementById('quality-slider');
+    const qualityVal = document.getElementById('quality-val');
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const inputListEl = document.getElementById('input-list');
+    const outputSection = document.getElementById('output-section');
+    const outputListEl = document.getElementById('output-list');
+    const emptyState = document.getElementById('empty-state');
+    const downloadZipBtn = document.getElementById('download-zip-btn');
+    const clearBtn = document.getElementById('clear-btn');
+
+    function syncOptionVisibility() {
+      const fmt = targetSelect.value;
+      const isPdfOut = fmt === 'pdf';
+      const isLossy = fmt === 'jpg' || fmt === 'webp';
+
+      pdfSizeWrap.classList.toggle('hidden', !isPdfOut);
+      pdfOrientWrap.classList.toggle('hidden', !isPdfOut);
+      mergeWrap.classList.toggle('hidden', !isPdfOut);
+      qualityWrap.classList.toggle('hidden', !isLossy);
+    }
+
+    targetSelect.addEventListener('change', syncOptionVisibility);
+    syncOptionVisibility();
+
+    qualitySlider.addEventListener('input', () => {
+      const v = Number(qualitySlider.value);
+      qualityVal.textContent = `${v}%`;
+      qualitySlider.style.setProperty('--val', `${((v - 30) / 70) * 100}%`);
+    });
+
+    // Distinct conversion route map (with explicit JPG / JPEG support)
+    const ROUTE_CONFIG = {
+      'png-to-pdf':  { label: 'PNG → PDF',         fromLabel: 'PNG',         exts: ['png'],         accept: '.png,image/png',                         to: 'pdf' },
+      'jpg-to-pdf':  { label: 'JPG / JPEG → PDF',  fromLabel: 'JPG / JPEG',  exts: ['jpg', 'jpeg'], accept: '.jpg,.jpeg,image/jpeg',                  to: 'pdf' },
+      'webp-to-pdf': { label: 'WebP → PDF',        fromLabel: 'WebP',        exts: ['webp'],        accept: '.webp,image/webp',                       to: 'pdf' },
+      'txt-to-pdf':  { label: 'TXT / MD → PDF',    fromLabel: 'TXT / MD',    exts: ['txt', 'md'],   accept: '.txt,.md,text/plain,text/markdown',      to: 'pdf' },
+      'png-to-jpg':  { label: 'PNG → JPG / JPEG',  fromLabel: 'PNG',         exts: ['png'],         accept: '.png,image/png',                         to: 'jpg' },
+      'jpg-to-png':  { label: 'JPG / JPEG → PNG',  fromLabel: 'JPG / JPEG',  exts: ['jpg', 'jpeg'], accept: '.jpg,.jpeg,image/jpeg',                  to: 'png' },
+      'png-to-webp': { label: 'PNG → WebP',        fromLabel: 'PNG',         exts: ['png'],         accept: '.png,image/png',                         to: 'webp' },
+      'jpg-to-webp': { label: 'JPG / JPEG → WebP', fromLabel: 'JPG / JPEG',  exts: ['jpg', 'jpeg'], accept: '.jpg,.jpeg,image/jpeg',                  to: 'webp' },
+      'webp-to-png': { label: 'WebP → PNG',        fromLabel: 'WebP',        exts: ['webp'],        accept: '.webp,image/webp',                       to: 'png' },
+      'webp-to-jpg': { label: 'WebP → JPG / JPEG', fromLabel: 'WebP',        exts: ['webp'],        accept: '.webp,image/webp',                       to: 'jpg' },
+      'pdf-to-png':  { label: 'PDF → PNG',         fromLabel: 'PDF',         exts: ['pdf'],         accept: '.pdf,application/pdf',                   to: 'png' },
+      'pdf-to-jpg':  { label: 'PDF → JPG / JPEG',  fromLabel: 'PDF',         exts: ['pdf'],         accept: '.pdf,application/pdf',                   to: 'jpg' },
+      'pdf-to-webp': { label: 'PDF → WebP',        fromLabel: 'PDF',         exts: ['pdf'],         accept: '.pdf,application/pdf',                   to: 'webp' },
+    };
+
+    let activeRouteKey = 'png-to-pdf';
+    const activeRouteBadge = document.getElementById('active-route-badge');
+    const dropzoneTitle = document.getElementById('dropzone-title');
+    const dropzoneSub = document.getElementById('dropzone-sub');
+
+    function setRoute(key, silent = false) {
+      const cfg = ROUTE_CONFIG[key];
+      if (!cfg) return;
+      activeRouteKey = key;
+      activeRouteBadge.textContent = cfg.label;
+      dropzoneTitle.innerHTML = `Step 2 · Drop <span class="text-orange-600 dark:text-orange-400">${cfg.fromLabel}</span> files here or <span class="text-orange-600 dark:text-orange-400 underline underline-offset-4">browse device</span>`;
+      dropzoneSub.textContent = `Converting ${cfg.label} · Multiple files allowed`;
+      fileInput.setAttribute('accept', cfg.accept);
+      targetSelect.value = cfg.to;
+      syncOptionVisibility();
+
+      document.querySelectorAll('.route-btn').forEach((b) => {
+        const active = b.dataset.route === key;
+        b.className = active
+          ? 'route-btn text-left px-3 py-2 rounded-xl border border-orange-600 bg-orange-600 text-white transition-all'
+          : 'route-btn text-left px-3 py-2 rounded-xl border border-orange-900/15 dark:border-orange-400/20 bg-sand/55 dark:bg-stone-900/60 text-stone-700 dark:text-stone-300 hover:border-orange-500 transition-all';
+      });
+      if (!silent) showToast(`Selected: ${cfg.label}`);
+    }
+
+    document.querySelectorAll('.route-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setRoute(btn.dataset.route));
+    });
+    setRoute('png-to-pdf', true);
+
+    // Drag & Drop
+    ['dragenter', 'dragover'].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dropzone-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach((ev) => {
+      dropzone.addEventListener(ev, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dropzone-active');
+      });
+    });
+    dropzone.addEventListener('drop', (e) => {
+      if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files);
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files) addFiles(e.target.files);
+      fileInput.value = '';
+    });
+
+    function addFiles(files) {
+      const allowed = ['png', 'jpg', 'jpeg', 'webp', 'pdf', 'txt', 'md'];
+      let added = 0;
+      for (const file of files) {
+        const ext = getExt(file.name);
+        if (!allowed.includes(ext)) {
+          showToast(`Unsupported format: ${file.name}`);
+          continue;
+        }
+        inputFiles.push({
+          id: nextId++,
+          file,
+          ext,
+          thumbUrl: isImgExt(ext) ? URL.createObjectURL(file) : null,
+        });
+        added++;
+      }
+      if (added > 0) {
+        const cfg = ROUTE_CONFIG[activeRouteKey];
+        const mismatched = inputFiles.some((f) => !cfg.exts.includes(f.ext));
+        if (mismatched) {
+          const firstExt = inputFiles[inputFiles.length - 1].ext;
+          const fallbackRoute = Object.keys(ROUTE_CONFIG).find((k) => ROUTE_CONFIG[k].exts.includes(firstExt) && ROUTE_CONFIG[k].to === targetSelect.value)
+            || Object.keys(ROUTE_CONFIG).find((k) => ROUTE_CONFIG[k].exts.includes(firstExt));
+          if (fallbackRoute) setRoute(fallbackRoute, true);
+        }
+        renderInputs();
+        showToast(`Added ${added} file${added === 1 ? '' : 's'} for ${ROUTE_CONFIG[activeRouteKey].label}`);
+      }
+    }
+
+    function renderInputs() {
+      emptyState.classList.toggle('hidden', inputFiles.length > 0 || outputFiles.length > 0);
+      clearBtn.classList.toggle('hidden', inputFiles.length === 0 && outputFiles.length === 0);
+      inputListEl.innerHTML = '';
+
+      for (const item of inputFiles) {
+        const iconName = isImgExt(item.ext) ? 'image' : item.ext === 'pdf' ? 'file-text' : 'file-code';
+        const row = document.createElement('div');
+        row.className = 'warm-card rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3';
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            ${item.thumbUrl
+              ? `<img src="${item.thumbUrl}" alt="" class="w-10 h-10 rounded-lg object-cover border border-orange-900/10 dark:border-orange-400/20 shrink-0" />`
+              : `<div class="w-10 h-10 rounded-lg bg-orange-500/15 border border-orange-500/25 flex items-center justify-center text-orange-600 dark:text-orange-400 shrink-0"><i data-lucide="${iconName}" class="w-4 h-4"></i></div>`
+            }
+            <div class="min-w-0">
+              <p class="font-mono text-xs sm:text-sm font-medium text-stone-900 dark:text-white truncate">${escapeHtml(item.file.name)}</p>
+              <p class="font-mono text-[11px] text-stone-500 dark:text-stone-400">${item.ext.toUpperCase()} · ${formatBytes(item.file.size)}</p>
+            </div>
+          </div>
+          <button type="button" data-remove-input="${item.id}" aria-label="Remove file" class="w-8 h-8 rounded-lg border border-orange-900/10 dark:border-orange-400/15 flex items-center justify-center text-stone-500 hover:text-rose-500 hover:border-rose-400/40 shrink-0">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        `;
+        inputListEl.appendChild(row);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    inputListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-remove-input]');
+      if (!btn) return;
+      const id = Number(btn.dataset.removeInput);
+      const idx = inputFiles.findIndex((f) => f.id === id);
+      if (idx !== -1) {
+        if (inputFiles[idx].thumbUrl) URL.revokeObjectURL(inputFiles[idx].thumbUrl);
+        inputFiles.splice(idx, 1);
+        renderInputs();
+      }
+    });
+
+    function clearOutputs() {
+      for (const o of outputFiles) {
+        if (o.previewUrl) URL.revokeObjectURL(o.previewUrl);
+      }
+      outputFiles.length = 0;
+    }
+
+    function renderOutputs() {
+      outputSection.classList.toggle('hidden', outputFiles.length === 0);
+      downloadZipBtn.classList.toggle('hidden', outputFiles.length < 2);
+      document.getElementById('output-count').textContent = `${outputFiles.length} ready`;
+      outputListEl.innerHTML = '';
+
+      for (const out of outputFiles) {
+        const card = document.createElement('div');
+        card.className = 'warm-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            ${out.previewUrl
+              ? `<img src="${out.previewUrl}" alt="" class="w-11 h-11 rounded-lg object-cover border border-orange-500/25 shrink-0" />`
+              : `<div class="w-11 h-11 rounded-lg bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0"><i data-lucide="file-check-2" class="w-5 h-5"></i></div>`
+            }
+            <div class="min-w-0">
+              <p class="font-mono text-xs sm:text-sm font-semibold text-stone-900 dark:text-white truncate">${escapeHtml(out.name)}</p>
+              <p class="font-mono text-[11px] text-emerald-700 dark:text-emerald-300">${formatBytes(out.size)} · Ready</p>
+            </div>
+          </div>
+          <button type="button" data-download-output="${out.id}" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-mono text-xs font-medium shadow-sm shrink-0">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>Download</span>
+          </button>
+        `;
+        outputListEl.appendChild(card);
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    outputListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('button[data-download-output]');
+      if (!btn) return;
+      const id = Number(btn.dataset.downloadOutput);
+      const out = outputFiles.find((o) => o.id === id);
+      if (!out) return;
+      const url = URL.createObjectURL(out.blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = out.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${out.name}`);
+    });
+
+    function loadImage(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+        img.src = url;
+      });
+    }
+
+    function canvasToBlob(canvas, mime, quality) {
+      return new Promise((resolve) => canvas.toBlob((b) => resolve(b), mime, quality));
+    }
+
+    // Helper to place an image onto a jsPDF page
+    function addImageToPdf(doc, img, isFirstPage, pageSizeOpt, orientOpt) {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+
+      let format = pageSizeOpt;
+      let orient = orientOpt === 'auto' ? (w > h ? 'l' : 'p') : orientOpt;
+      if (format === 'auto') {
+        const ptW = w * 0.75;
+        const ptH = h * 0.75;
+        format = [ptW, ptH];
+        orient = ptW > ptH ? 'l' : 'p';
+      }
+
+      const { jsPDF } = window.jspdf;
+      if (isFirstPage) {
+        doc = new jsPDF({ orientation: orient, unit: 'pt', format, compress: true });
+      } else {
+        doc.addPage(format, orient);
+      }
+
+      const pw = doc.internal.pageSize.getWidth();
+      const ph = doc.internal.pageSize.getHeight();
+      if (pageSizeOpt === 'auto') {
+        doc.addImage(dataUrl, 'JPEG', 0, 0, pw, ph);
+      } else {
+        const margin = 24;
+        const availW = pw - margin * 2;
+        const availH = ph - margin * 2;
+        const ratio = Math.min(availW / w, availH / h);
+        const rw = w * ratio;
+        const rh = h * ratio;
+        doc.addImage(dataUrl, 'JPEG', (pw - rw) / 2, (ph - rh) / 2, rw, rh);
+      }
+      return doc;
+    }
+
+    async function convertTxtToPdf(file) {
+      const text = await file.text();
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(11);
+      const margin = 42;
+      const maxWidth = doc.internal.pageSize.getWidth() - margin * 2;
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const lines = doc.splitTextToSize(text, maxWidth);
+      let y = margin + 10;
+      for (const line of lines) {
+        if (y > pageHeight - margin) {
+          doc.addPage();
+          y = margin + 10;
+        }
+        doc.text(line, margin, y);
+        y += 15;
+      }
+      return doc.output('blob');
+    }
+
+    async function convertPdfToImages(item, targetFmt, quality) {
+      const buf = await item.file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+      const mime = targetFmt === 'jpg' ? 'image/jpeg' : targetFmt === 'webp' ? 'image/webp' : 'image/png';
+      const base = item.file.name.replace(/\.[^/.]+$/, '');
+      const results = [];
+
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const vp = page.getViewport({ scale: 1.8 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+        const blob = await canvasToBlob(canvas, mime, quality);
+        results.push({
+          id: nextId++,
+          name: `${base}-page-${i}.${targetFmt}`,
+          blob,
+          size: blob.size,
+          previewUrl: URL.createObjectURL(blob),
+        });
+      }
+      return results;
+    }
+
+    // Main Convert Handler
+    document.getElementById('convert-all-btn').addEventListener('click', async () => {
+      if (isConverting) return;
+      if (inputFiles.length === 0) {
+        showToast('Please add at least one file first.');
+        return;
+      }
+
+      isConverting = true;
+      const btn = document.getElementById('convert-all-btn');
+      const prevText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>Converting...</span>';
+
+      clearOutputs();
+      const targetFmt = targetSelect.value;
+      const pageSizeOpt = document.getElementById('pdf-page-size').value;
+      const orientOpt = document.getElementById('pdf-orientation').value;
+      const mergePdf = document.getElementById('merge-pdf-checkbox').checked;
+      const quality = Number(qualitySlider.value) / 100;
+
+      try {
+        if (targetFmt === 'pdf') {
+          const imgItems = inputFiles.filter((f) => isImgExt(f.ext));
+          const txtItems = inputFiles.filter((f) => f.ext === 'txt' || f.ext === 'md');
+
+          if (imgItems.length > 0 && mergePdf) {
+            let doc = null;
+            for (let i = 0; i < imgItems.length; i++) {
+              const img = await loadImage(imgItems[i].file);
+              doc = addImageToPdf(doc, img, i === 0, pageSizeOpt, orientOpt);
+            }
+            const blob = doc.output('blob');
+            const name = imgItems.length === 1
+              ? `${imgItems[0].file.name.replace(/\.[^/.]+$/, '')}.pdf`
+              : `merged-images-${imgItems.length}.pdf`;
+            outputFiles.push({ id: nextId++, name, blob, size: blob.size, previewUrl: null });
+          } else {
+            for (const item of imgItems) {
+              const img = await loadImage(item.file);
+              const doc = addImageToPdf(null, img, true, pageSizeOpt, orientOpt);
+              const blob = doc.output('blob');
+              outputFiles.push({
+                id: nextId++,
+                name: `${item.file.name.replace(/\.[^/.]+$/, '')}.pdf`,
+                blob,
+                size: blob.size,
+                previewUrl: null,
+              });
+            }
+          }
+
+          for (const item of txtItems) {
+            const blob = await convertTxtToPdf(item.file);
+            outputFiles.push({
+              id: nextId++,
+              name: `${item.file.name.replace(/\.[^/.]+$/, '')}.pdf`,
+              blob,
+              size: blob.size,
+              previewUrl: null,
+            });
+          }
+
+          if (imgItems.length === 0 && txtItems.length === 0) {
+            showToast('PDF output supports images, TXT & MD files.');
+          }
+        } else {
+          // Image target (png, jpg, webp)
+          const mime = targetFmt === 'jpg' ? 'image/jpeg' : targetFmt === 'webp' ? 'image/webp' : 'image/png';
+          for (const item of inputFiles) {
+            if (isImgExt(item.ext)) {
+              const img = await loadImage(item.file);
+              const canvas = document.createElement('canvas');
+              canvas.width = img.naturalWidth || img.width;
+              canvas.height = img.naturalHeight || img.height;
+              const ctx = canvas.getContext('2d');
+              if (targetFmt === 'jpg') {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+              }
+              ctx.drawImage(img, 0, 0);
+              const blob = await canvasToBlob(canvas, mime, quality);
+              outputFiles.push({
+                id: nextId++,
+                name: `${item.file.name.replace(/\.[^/.]+$/, '')}.${targetFmt}`,
+                blob,
+                size: blob.size,
+                previewUrl: URL.createObjectURL(blob),
+              });
+            } else if (item.ext === 'pdf') {
+              const pages = await convertPdfToImages(item, targetFmt, quality);
+              outputFiles.push(...pages);
+            } else {
+              showToast(`Skipped ${item.file.name} (cannot convert TXT to ${targetFmt.toUpperCase()})`);
+            }
+          }
+        }
+
+        renderOutputs();
+        if (outputFiles.length > 0) showToast(`Converted ${outputFiles.length} output file(s)!`);
+      } catch (err) {
+        console.error(err);
+        showToast('Conversion error. Please check the file format.');
+      } finally {
+        isConverting = false;
+        btn.disabled = false;
+        btn.innerHTML = prevText;
+        if (window.lucide) lucide.createIcons();
+      }
+    });
+
+    // Download all outputs as ZIP
+    downloadZipBtn.addEventListener('click', async () => {
+      if (outputFiles.length === 0) return;
+      const zip = new JSZip();
+      for (const out of outputFiles) zip.file(out.name, out.blob);
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'converted-files.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded converted-files.zip');
+    });
+
+    // Clear all
+    clearBtn.addEventListener('click', () => {
+      for (const f of inputFiles) if (f.thumbUrl) URL.revokeObjectURL(f.thumbUrl);
+      inputFiles.length = 0;
+      clearOutputs();
+      renderInputs();
+      renderOutputs();
+      showToast('Cleared workspace');
+    });
+
+    // Ambient warm network nodes canvas
+    const canvas = document.getElementById('network-canvas');
+    const ctx = canvas.getContext('2d');
+    let nodes = [];
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const count = window.innerWidth < 640 ? 20 : 38;
+      nodes = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        vx: (Math.random() - 0.5) * 0.28,
+        vy: (Math.random() - 0.5) * 0.28,
+        r: Math.random() * 1.5 + 0.8,
+      }));
+    }
+    function drawNetwork() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const isDark = htmlEl.classList.contains('dark');
+      const nodeColor = isDark ? 'rgba(251, 146, 60, 0.35)' : 'rgba(234, 88, 12, 0.25)';
+      const lineRGB = isDark ? '249, 115, 22' : '180, 83, 9';
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        a.x += a.vx;
+        a.y += a.vy;
+        if (a.x < 0 || a.x > canvas.width) a.vx *= -1;
+        if (a.y < 0 || a.y > canvas.height) a.vy *= -1;
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+        ctx.fillStyle = nodeColor;
+        ctx.fill();
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dist = Math.hypot(a.x - b.x, a.y - b.y);
+          if (dist < 130) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = `rgba(${lineRGB}, ${(1 - dist / 130) * 0.13})`;
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+          }
+        }
+      }
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        requestAnimationFrame(drawNetwork);
+      }
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    drawNetwork();
+  </script>
+</body>
+</html>
