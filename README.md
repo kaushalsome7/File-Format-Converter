@@ -1,23 +1,20 @@
 # File Format Converter
 
-A modern, privacy-first, **100% client-side** file format converter built with **HTML5**, **Tailwind CSS**, and **Vanilla JavaScript**. Convert **PNG**, **JPG/JPEG**, **WebP**, **PDF**, and **TXT/MD** files directly inside your browser — zero server uploads, zero storage, zero tracking.
+A modern, privacy-first, **100% client-side** file format converter for **PNG**, **JPG/JPEG**, **WebP**, **PDF**, and **TXT/MD** files. Built as a self-contained web page using **HTML5**, **Tailwind CSS**, and **Vanilla JavaScript** — zero server uploads, zero storage, zero tracking.
 
-Styled to match my [Personal About Page](https://kaushalsome7.github.io/Personal-About-Page/) and companion [Variable File Compressor](https://kaushalsome7.github.io/Variable-File-Compressor/) with a warm **creamy light mode**, **obsidian-espresso dark mode** toggle, **orange/amber** accent theme, and subtle ambient animations.
+Designed to complement my [Personal About Page](https://kaushalsome7.github.io/Personal-About-Page/) and companion [Variable File Compressor](https://kaushalsome7.github.io/Variable-File-Compressor/), it features a warm **creamy light mode**, an **obsidian-espresso dark mode** toggle, an **orange/amber** accent theme, and subtle ambient network animations.
 
----
+**Live Demo:** https://kaushalsome7.github.io/File-Format-Converter/
 
 ## Features
 
-- **Clear 3-Step Workflow**
-  1. **Step 1 · Choose Conversion Type** — Dedicated grouped buttons covering all 13 conversion routes (with **JPG / JPEG** explicitly labeled).
-  2. **Step 2 · Drop Files** — Smart dropzone that dynamically updates its accepted file filter (`accept`) and prompt to match your chosen conversion.
-  3. **Step 3 · Output Format** — Fine-tune PDF page size (**Auto Fit**, **A4**, **US Letter**), orientation (**Auto**, **Portrait**, **Landscape**), multi-image merge, or **JPEG/WebP quality slider**.
-- **100% Local Processing** — Everything runs inside browser memory. Files never leave your device.
-- **Multi-File & ZIP Export** — Merge multiple images into a single PDF, convert batches in one click, and download individually or all together as a `.zip`.
-- **Transparent Background Safety** — Converting transparent PNG or WebP images to JPG/JPEG automatically fills a clean white background.
-- **Responsive & Accessible** — Mobile-friendly layout, keyboard **Skip to content** link, clear focus outlines, theme toggle, and reduced-motion support.
-
----
+- **Clear 3-Step Workflow:** Follow **Step 1 · Choose Conversion Type**, **Step 2 · Drop Files**, and **Step 3 · Output Format** to convert files quickly and accurately.
+- **13 Explicit Conversion Routes:** Dedicated grouped selector covering PNG, **JPG / JPEG**, WebP, PDF, and TXT/MD, with dynamic dropzone labels and accepted file filtering.
+- **100% Client-Side Processing:** Everything runs locally in browser memory using HTML5 Canvas, `pdf.js`, `jsPDF`, and `JSZip`. Files never leave your device.
+- **Multi-File & PDF Merge Options:** Merge multiple images into a single PDF with **Auto Fit**, **A4**, or **US Letter** sizing, adjust orientation, tune **JPEG/WebP quality**, and download individually or as a single `.zip`.
+- **Transparent Background Safety:** Automatically fills a clean white background when converting transparent PNG or WebP images to JPG/JPEG.
+- **Responsive & Accessible:** Mobile-friendly layout, keyboard Skip to content link, visible focus outlines, `aria-expanded` state for the mobile menu, and `prefers-reduced-motion` support.
+- **Dynamic Footer:** Copyright year updates automatically.
 
 ## Supported Conversion Routes
 
@@ -28,65 +25,45 @@ Styled to match my [Personal About Page](https://kaushalsome7.github.io/Personal
 | **WebP Conversions** | `PNG → WebP`, `JPG / JPEG → WebP`, `WebP → PNG`, `WebP → JPG / JPEG` |
 | **PDF → Images** | `PDF → PNG`, `PDF → JPG / JPEG`, `PDF → WebP` |
 
----
-
-## Companion Tool
-
-Need to shrink a converted PDF or image? Check out my client-side **[Variable File Compressor](https://kaushalsome7.github.io/Variable-File-Compressor/)** with a live 10%–90% slider for PDF, DOCX, PNG, and JPG/JPEG.
-
----
-
-## Repository Structure
-
-```text
-File-Format-Converter/
-├── index.html   # Rename converter.html to index.html for GitHub Pages
-└── README.md    # Project documentation
-```
-
----
-
 ## Getting Started
 
 ### Run Locally
-No build step or package installation is required:
 
-1. Clone this repository:
+No build step or package installation is required.
+
+1. Clone the repository:
+
    ```bash
    git clone https://github.com/kaushalsome7/File-Format-Converter.git
    cd File-Format-Converter
    ```
-2. Open `index.html` directly in any modern browser.
 
-### Deploy on GitHub Pages
-1. Push `index.html` and `README.md` to the `main` branch.
+2. Open `index.html` in any modern web browser.
+
+## Deployment
+
+This tool is hosted on **GitHub Pages**.
+
+To deploy your own copy:
+
+1. Push the website files to the `main` branch of your GitHub repository.
 2. Go to **Settings → Pages**.
 3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Select `main` and `/ (root)`, then click **Save**.
-5. Your live converter will be available at:
-   `https://kaushalsome7.github.io/File-Format-Converter/`
+4. Select the `main` branch and `/ (root)` folder, then click **Save**.
 
----
+Your site will be published at your GitHub Pages URL.
 
-## Tech Stack
+## Other Projects
 
-- **UI & Layout:** HTML5, Tailwind CSS (CDN), Lucide Icons
-- **Logic & Animations:** Vanilla JavaScript, HTML5 Canvas API
-- **Client-Side Libraries:** `pdf.js` (3.11.174), `jsPDF` (2.5.1), `JSZip` (3.10.1)
+- **Personal About Page:** [View Personal About Page](https://kaushalsome7.github.io/Personal-About-Page/)
+- **Projects Portfolio:** [View Projects Portfolio](https://kaushalsome7.github.io/Projects-Portfolio/)
+- **Variable File Compressor:** [View Variable File Compressor](https://kaushalsome7.github.io/Variable-File-Compressor/)
 
----
+## Connect
 
-## Author
-
-**Kaushal Some** · Siliguri, Paschim Banga, India
-
-- **About Page:** [kaushalsome7.github.io/Personal-About-Page](https://kaushalsome7.github.io/Personal-About-Page/)
-- **File Compressor:** [kaushalsome7.github.io/Variable-File-Compressor](https://kaushalsome7.github.io/Variable-File-Compressor/)
 - **GitHub:** [github.com/kaushalsome7](https://github.com/kaushalsome7)
 - **LinkedIn:** [linkedin.com/in/kaushalsome](https://www.linkedin.com/in/kaushalsome)
 
----
-
 ## License
 
-This project is open source and free to use for learning and personal projects.
+This project is open source and free to use for learning and inspiration.
